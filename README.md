@@ -16,7 +16,7 @@ EarthDive lets any local MCP client (**OpenCode**, **Claude Desktop**, **Cursor*
 
 ## What It Is (and Is Not)
 
-- **It is**: A small (~650 LOC) Python **FastMCP** server (plus optional loopback HTTP proxy) exposing **5 bounded tools** for interactive, human-in-the-loop consultation (send text + local images, read latest text reply, dock/minimize window).
+- **It is**: A small (~750 LOC) Python **FastMCP** server (plus optional loopback HTTP proxy) exposing **7 bounded tools** for interactive, human-in-the-loop consultation (send text + local images, read/wait for reply with stall auto-nudge, stop generation, dock/minimize window).
 - **It is not**: Model distillation, bulk scraping, or a bloated desktop IDE launcher. It stays intentionally minimal so you can plug it into any agent workflow in minutes.
 
 ## Showcase
@@ -37,12 +37,14 @@ Local models iterating on Blender / Three.js 3D scenes through EarthDive's visua
 ## Features
 
 - **Isolated browser sandbox**: Launches a lightweight `--app` window with its own dedicated `--user-data-dir` profile and local control port (configurable in `apps.yaml`).
-- **5 strictly bounded MCP tools**:
+- **7 strictly bounded MCP tools**:
   1. `focus_workspace(app)` — Launch (if needed), dock to configured coordinates, and bind the allowlisted app.
   2. `switch_chat(app, alias_or_query)` — Jump via saved bookmark alias or sidebar text match (stays in current chat unless `"new"` is passed).
   3. `send_message(app, text, auto_submit=False, image_paths=None)` — Fill text and optionally attach local images (`.png`, `.jpg`, `.jpeg`, `.webp`, `.gif`, `.bmp`) directly through the browser file input without uploading to external image hosts.
   4. `read_latest_reply(app)` — Extract clean text of the latest assistant reply (action toolbars stripped).
-  5. `dock_window(app, state)` — `show`, `minimize`, or `reset_pos`. Works silently while minimized.
+  5. `stop_generation(app)` — Click the Stop/Pause button silently if the web assistant is stuck generating.
+  6. `wait_for_reply(app, stall_timeout_s=60, max_nudges=2, nudge_text=...)` — Poll over a single CDP session with baseline stale-reply protection; if stuck thinking with zero output change for `stall_timeout_s`, automatically clicks Stop and nudges to continue.
+  7. `dock_window(app, state)` — `show`, `minimize`, or `reset_pos`. Works silently while minimized.
 - **Built-in safety guards**:
   - Domain allowlist (`allowed_domains`)
   - Single-instance lock + launch cooldown (prevents duplicate window storms)

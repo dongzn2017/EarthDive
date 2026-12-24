@@ -41,7 +41,7 @@ def _norm(p: str) -> str:
 
 
 def find_browser_pids_by_profile(profile_dir: str) -> list[int]:
-    """Find main Chromium/Edge process PIDs launched with the given --user-data-dir."""
+    """Find main Chromium/Edge process PIDs launched with the exact --user-data-dir."""
     target = _norm(profile_dir)
     main_pids: list[int] = []
     all_pids: list[int] = []
@@ -50,12 +50,24 @@ def find_browser_pids_by_profile(profile_dir: str) -> list[int]:
             name = (proc.info["name"] or "").lower()
             if name not in ("msedge.exe", "chrome.exe"):
                 continue
-            cmd = " ".join(proc.info["cmdline"] or [])
-            if "--user-data-dir=" not in cmd.lower():
-                continue
-            if target in cmd.lower().replace("/", "\\"):
+            argv = proc.info["cmdline"] or []
+            matched_profile = False
+            is_helper = False
+            for idx, arg in enumerate(argv):
+                low = arg.lower()
+                if low.startswith("--type="):
+                    is_helper = True
+                elif low.startswith("--user-data-dir="):
+                    val = arg.split("=", 1)[1].strip('"').strip("'")
+                    if _norm(val) == target:
+                        matched_profile = True
+                elif low == "--user-data-dir" and idx + 1 < len(argv):
+                    val = argv[idx + 1].strip('"').strip("'")
+                    if _norm(val) == target:
+                        matched_profile = True
+            if matched_profile:
                 all_pids.append(proc.info["pid"])
-                if "--type=" not in cmd.lower():
+                if not is_helper:
                     main_pids.append(proc.info["pid"])
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue

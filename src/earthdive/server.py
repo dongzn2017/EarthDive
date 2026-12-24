@@ -64,9 +64,10 @@ def build_mcp(actions: EarthDiveActions) -> FastMCP:
         max_nudges: int = 2,
         nudge_text: str = "Still there? Please continue.",
         poll_interval_s: float = 3.0,
+        max_wait_s: float = 180.0,
     ) -> dict:
-        """Wait for the latest reply; if stuck thinking with no text change for stall_timeout_s (default 60s), click Stop and send nudge_text automatically."""
-        return actions.wait_for_reply(app, stall_timeout_s, max_nudges, nudge_text, poll_interval_s)
+        """Wait for a new reply in a single CDP session; if stuck thinking with zero change for stall_timeout_s (default 60s), click Stop and send nudge_text automatically."""
+        return actions.wait_for_reply(app, stall_timeout_s, max_nudges, nudge_text, poll_interval_s, max_wait_s)
 
     @mcp.tool()
     def dock_window(app: str, state: Literal["show", "minimize", "reset_pos"]) -> dict:
@@ -110,7 +111,7 @@ def build_http(actions: EarthDiveActions) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": "0.1.1", "backend": actions.cfg.global_.driver_backend}
+        return {"status": "ok", "version": "0.1.2", "backend": actions.cfg.global_.driver_backend}
 
     @app.get("/api/apps")
     def api_apps():

@@ -20,6 +20,18 @@ class BrowserDriver(Protocol):
     def fill_and_send(self, app: AppSpec, text: str, auto_submit: bool, image_paths: list[str] | None = None) -> dict: ...
     def read_latest_reply(self, app: AppSpec) -> dict: ...
     def stop_generation(self, app: AppSpec) -> dict: ...
+    def wait_for_reply(
+        self,
+        app: AppSpec,
+        *,
+        baseline_count: int = -1,
+        baseline_text: str = "",
+        stall_timeout_s: float = 60.0,
+        max_nudges: int = 2,
+        nudge_text: str = "Still there? Please continue.",
+        poll_interval_s: float = 3.0,
+        max_wait_s: float = 180.0,
+    ) -> dict: ...
 
 
 def cdp_is_alive(cdp_port: int, timeout: float = 0.8) -> bool:
@@ -188,49 +200,146 @@ class PlaywrightCdpDriver:
 
         return self._with_page(app, _do)
 
-    def read_latest_reply(self, app: AppSpec) -> dict:
-        def _do(page: Page) -> dict:
-            if not app.is_url_allowed(page.url):
-                raise ValueError(f"Current URL outside allowed_domains: {page.url}")
-            gen_loc = page.locator(app.interaction.generating_hint)
+    @staticmethod
+    def _read_page_reply(page: Page, app: AppSpec) -> dict:
+        if not app.is_url_allowed(page.url):
+            raise ValueError(f"Current URL outside allowed_domains: {page.url}")
+        gen_loc = page.locator(app.interaction.generating_hint)
+        is_gen = False
+        try:
+            is_gen = gen_loc.count() > 0 and gen_loc.first.is_visible()
+        except Exception:
             is_gen = False
+
+        replies = page.locator(app.interaction.reply_hint)
+        cnt = replies.count()
+        if cnt == 0:
+            return {"is_generating": is_gen, "reply_text": "", "count": 0, "url": page.url}
+        txt = replies.nth(cnt - 1).evaluate(
+            """(el) => {
+                const clone = el.cloneNode(true);
+                clone.querySelectorAll("[role='toolbar'], button, mat-icon, [aria-hidden='true']").forEach(n => n.remove());
+                return (clone.innerText || clone.textContent || '').trim();
+            }"""
+        )
+        return {"is_generating": is_gen, "reply_text": txt, "count": cnt, "url": page.url}
+
+    @staticmethod
+    def _click_stop_on_page(page: Page, app: AppSpec) -> dict:
+        if not app.is_url_allowed(page.url):
+            raise ValueError(f"Current URL outside allowed_domains: {page.url}")
+        gen_loc = page.locator(app.interaction.generating_hint)
+        cnt = gen_loc.count()
+        for i in range(cnt):
+            btn = gen_loc.nth(i)
             try:
-                is_gen = gen_loc.count() > 0 and gen_loc.first.is_visible()
+                if btn.is_visible():
+                    btn.click(timeout=3000)
+                    page.wait_for_timeout(400)
+                    return {"stopped": True, "url": page.url}
             except Exception:
-                is_gen = False
+                continue
+        return {"stopped": False, "url": page.url, "note": "No visible stop button"}
 
-            replies = page.locator(app.interaction.reply_hint)
-            cnt = replies.count()
-            if cnt == 0:
-                return {"is_generating": is_gen, "reply_text": "", "count": 0, "url": page.url}
-            # Extract clean text while dropping action toolbar labels (thumb_up, content_copy, etc.)
-            txt = replies.nth(cnt - 1).evaluate(
-                """(el) => {
-                    const clone = el.cloneNode(true);
-                    clone.querySelectorAll("[role='toolbar'], button, mat-icon, [aria-hidden='true']").forEach(n => n.remove());
-                    return (clone.innerText || clone.textContent || '').trim();
-                }"""
-            )
-            return {"is_generating": is_gen, "reply_text": txt, "count": cnt, "url": page.url}
-
-        return self._with_page(app, _do)
+    def read_latest_reply(self, app: AppSpec) -> dict:
+        return self._with_page(app, lambda page: self._read_page_reply(page, app))
 
     def stop_generation(self, app: AppSpec) -> dict:
+        return self._with_page(app, lambda page: self._click_stop_on_page(page, app))
+
+    def wait_for_reply(
+        self,
+        app: AppSpec,
+        *,
+        baseline_count: int = -1,
+        baseline_text: str = "",
+        stall_timeout_s: float = 60.0,
+        max_nudges: int = 2,
+        nudge_text: str = "Still there? Please continue.",
+        poll_interval_s: float = 3.0,
+        max_wait_s: float = 180.0,
+    ) -> dict:
+        """Reuse a single CDP session while polling so we never respawn Playwright per poll."""
+
         def _do(page: Page) -> dict:
-            if not app.is_url_allowed(page.url):
-                raise ValueError(f"Current URL outside allowed_domains: {page.url}")
-            gen_loc = page.locator(app.interaction.generating_hint)
-            cnt = gen_loc.count()
-            for i in range(cnt):
-                btn = gen_loc.nth(i)
-                try:
-                    if btn.is_visible():
-                        btn.click(timeout=3000)
-                        page.wait_for_timeout(400)
-                        return {"stopped": True, "url": page.url}
-                except Exception:
+            start_ts = time.time()
+            last_change_ts = start_ts
+            last_text = baseline_text
+            last_count = baseline_count
+            saw_generating = False
+            saw_new_content = False
+            nudges = 0
+            stop_results: list[dict] = []
+            poll_ms = int(max(1.0, float(poll_interval_s)) * 1000)
+            stall_s = max(10.0, float(stall_timeout_s))
+            deadline = start_ts + max(stall_s, float(max_wait_s))
+
+            while time.time() < deadline:
+                cur = self._read_page_reply(page, app)
+                txt = cur.get("reply_text") or ""
+                cnt = int(cur.get("count") or 0)
+                is_gen = bool(cur.get("is_generating"))
+
+                if is_gen:
+                    saw_generating = True
+                if baseline_count >= 0:
+                    if cnt > baseline_count or (txt and txt != baseline_text):
+                        saw_new_content = True
+                elif txt or cnt > 0:
+                    saw_new_content = True
+
+                if txt != last_text or cnt != last_count:
+                    last_text = txt
+                    last_count = cnt
+                    last_change_ts = time.time()
+
+                # Never return a stale previous-turn reply right after send_message
+                if not is_gen and (saw_new_content or saw_generating) and (txt or cnt > 0):
+                    return {
+                        "ok": True,
+                        "reply_text": txt,
+                        "count": cnt,
+                        "is_generating": False,
+                        "nudges": nudges,
+                        "elapsed_s": round(time.time() - start_ts, 1),
+                        "url": cur.get("url", ""),
+                    }
+
+                stalled_for = time.time() - last_change_ts
+                if is_gen and stalled_for >= stall_s and nudges < int(max_nudges):
+                    st_res = self._click_stop_on_page(page, app)
+                    stop_results.append(st_res)
+                    page.wait_for_timeout(1200)
+                    loc = page.locator(app.interaction.input_hint).first
+                    loc.wait_for(state="visible", timeout=6000)
+                    loc.click(timeout=3000)
+                    try:
+                        loc.fill(nudge_text, timeout=4000)
+                    except Exception:
+                        page.keyboard.press("Control+A")
+                        page.keyboard.insert_text(nudge_text)
+                    btn = page.locator(app.interaction.submit_hint).first
+                    if btn.count() > 0 and btn.is_visible() and btn.is_enabled():
+                        btn.click(timeout=4000)
+                    else:
+                        page.keyboard.press("Enter")
+                    nudges += 1
+                    last_change_ts = time.time()
                     continue
-            return {"stopped": False, "url": page.url, "note": "No visible stop button"}
+
+                page.wait_for_timeout(poll_ms)
+
+            final = self._read_page_reply(page, app)
+            return {
+                "ok": False,
+                "error": "wait_for_reply timed out",
+                "reply_text": final.get("reply_text", ""),
+                "is_generating": bool(final.get("is_generating")),
+                "nudges": nudges,
+                "stop_results": stop_results,
+                "elapsed_s": round(time.time() - start_ts, 1),
+                "url": final.get("url", ""),
+            }
 
         return self._with_page(app, _do)
 

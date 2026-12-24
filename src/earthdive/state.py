@@ -16,8 +16,20 @@ class CockpitState:
     current_chat: str | None = None
     bound_pid: int | None = None
     bound_hwnd: int | None = None
+    last_reply_count: int = -1
+    last_reply_text: str = ""
     updated_at: float = field(default_factory=time.time)
     _lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
+
+    def note_reply_baseline(self, count: int, text: str) -> None:
+        with self._lock:
+            self.last_reply_count = int(count)
+            self.last_reply_text = text or ""
+            self.updated_at = time.time()
+
+    def get_reply_baseline(self) -> tuple[int, str]:
+        with self._lock:
+            return self.last_reply_count, self.last_reply_text
 
     def lock(self, app: str, pid: int | None = None, hwnd: int | None = None, chat: str | None = None) -> None:
         with self._lock:

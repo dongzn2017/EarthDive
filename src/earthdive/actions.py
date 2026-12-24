@@ -1,4 +1,4 @@
-"""The 5 strict, bounded EarthDive V1 business actions."""
+"""The 7 bounded EarthDive V1 business actions (with baseline anti-stale-reply & stall auto-nudge)."""
 from __future__ import annotations
 
 import os
@@ -199,6 +199,12 @@ class EarthDiveActions:
             return {"ok": False, "app": app, "error": "Empty text and no image_paths"}
         pid, hwnd = self._ensure_running(app)
         submit = spec.interaction.default_auto_submit if auto_submit is None else bool(auto_submit)
+        if submit:
+            try:
+                before = self.driver.read_latest_reply(spec)
+                self.state.note_reply_baseline(int(before.get("count") or 0), before.get("reply_text") or "")
+            except Exception:
+                pass
         res = self.driver.fill_and_send(spec, msg, submit, resolved_images)
         self.state.lock(app, pid=pid, hwnd=hwnd)
         return {"ok": True, "app": app, **res}
@@ -224,67 +230,25 @@ class EarthDiveActions:
         max_nudges: int = 2,
         nudge_text: str = "Still there? Please continue.",
         poll_interval_s: float = 3.0,
-        max_wait_s: float = 360.0,
+        max_wait_s: float = 180.0,
     ) -> dict:
-        """Poll for a completed reply; if stuck generating with zero change for stall_timeout_s, stop and nudge."""
+        """Poll for a completed new reply; if stuck generating with zero change for stall_timeout_s, stop and nudge."""
         spec = self.cfg.require_app(app)
         self._ensure_running(app)
-        start_ts = time.time()
-        last_change_ts = start_ts
-        last_text = ""
-        last_count = -1
-        nudges = 0
-        stop_results: list[dict] = []
-        poll_s = max(1.0, float(poll_interval_s))
-        stall_s = max(10.0, float(stall_timeout_s))
-        deadline = start_ts + max(stall_s, float(max_wait_s))
-
-        while time.time() < deadline:
-            cur = self.driver.read_latest_reply(spec)
-            txt = cur.get("reply_text") or ""
-            cnt = int(cur.get("count") or 0)
-            is_gen = bool(cur.get("is_generating"))
-
-            if txt != last_text or cnt != last_count:
-                last_text = txt
-                last_count = cnt
-                last_change_ts = time.time()
-
-            if not is_gen and (txt or cnt > 0):
-                return {
-                    "ok": True,
-                    "app": app,
-                    "reply_text": txt,
-                    "count": cnt,
-                    "is_generating": False,
-                    "nudges": nudges,
-                    "elapsed_s": round(time.time() - start_ts, 1),
-                    "url": cur.get("url", ""),
-                }
-
-            stalled_for = time.time() - last_change_ts
-            if is_gen and stalled_for >= stall_s and nudges < int(max_nudges):
-                st_res = self.driver.stop_generation(spec)
-                stop_results.append(st_res)
-                time.sleep(1.2)
-                self.driver.fill_and_send(spec, nudge_text, True, None)
-                nudges += 1
-                last_change_ts = time.time()
-                continue
-
-            time.sleep(poll_s)
-
-        final = self.driver.read_latest_reply(spec)
-        return {
-            "ok": False,
-            "app": app,
-            "error": "wait_for_reply timed out",
-            "reply_text": final.get("reply_text", ""),
-            "is_generating": bool(final.get("is_generating")),
-            "nudges": nudges,
-            "stop_results": stop_results,
-            "elapsed_s": round(time.time() - start_ts, 1),
-        }
+        base_cnt, base_txt = self.state.get_reply_baseline()
+        res = self.driver.wait_for_reply(
+            spec,
+            baseline_count=base_cnt,
+            baseline_text=base_txt,
+            stall_timeout_s=stall_timeout_s,
+            max_nudges=max_nudges,
+            nudge_text=nudge_text,
+            poll_interval_s=poll_interval_s,
+            max_wait_s=max_wait_s,
+        )
+        if res.get("ok"):
+            self.state.note_reply_baseline(int(res.get("count") or 0), res.get("reply_text") or "")
+        return {"app": app, **res}
 
     def dock_window(self, app: str, state: Literal["show", "minimize", "reset_pos"]) -> dict:
         """Action 5: Show, minimize, or reset position of the sandbox window."""

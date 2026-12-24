@@ -16,7 +16,7 @@ EarthDive 通过**本地控制端口启动轻量隔离网页窗口**，让任意
 
 ## 定位说明（它是什么 / 不是什么）
 
-- **它是**：约 650 行代码的超轻量 **FastMCP** 服务（附带可选本地 HTTP 代理），仅暴露 **5 个边界清晰的工具**，用于推理时的人机协同顾问回路。
+- **它是**：约 750 行代码的超轻量 **FastMCP** 服务（附带可选本地 HTTP 代理），仅暴露 **7 个边界清晰的工具**，用于推理时的人机协同顾问回路（支持卡顿自动打断并追问继续）。
 - **它不是**：模型蒸馏工具、批量爬虫，也不捆绑语音、分屏启动器或显卡监控面板——保持极简，方便直接插进任何 Agent 工作流。
 
 ## 实测效果展示
@@ -37,12 +37,14 @@ EarthDive 通过**本地控制端口启动轻量隔离网页窗口**，让任意
 ## 核心特性
 
 - **独立沙盒浏览器窗口**：使用专用 `--user-data-dir` 与本地控制端口拉起轻量 `--app` 网页窗口（端口与坐标均在 `apps.yaml` 中自由配置）。
-- **5 个受限 MCP 工具**：
+- **7 个受限 MCP 工具**：
   1. `focus_workspace(app)` — 启动（如未运行）并归位到配置坐标、绑定白名单应用。
   2. `switch_chat(app, alias_or_query)` — 支持书签别名直达与侧边栏文本匹配（默认留在当前对话，仅显式传 `"new"` 才新开对话）。
   3. `send_message(app, text, auto_submit=False, image_paths=None)` — 填入文本并支持直接附加本地图片（`.png` / `.jpg` / `.jpeg` / `.webp` / `.gif` / `.bmp`），**无需外网图床**。
   4. `read_latest_reply(app)` — 读取最新回复的纯文本（自动剔除操作按钮栏噪声）。
-  5. `dock_window(app, state)` — `show` / `minimize` / `reset_pos`；日常最小化到任务栏后仍可在后台静默工作。
+  5. `stop_generation(app)` — 网页端卡在思考时，静默点击暂停/停止按钮。
+  6. `wait_for_reply(app, stall_timeout_s=60, max_nudges=2, nudge_text=...)` — 复用单条 CDP 连接等待新回答（自带防旧回复误判基线）；若连续 `stall_timeout_s` 秒无任何输出变化，自动点暂停并追问继续。
+  7. `dock_window(app, state)` — `show` / `minimize` / `reset_pos`；日常最小化到任务栏后仍可在后台静默工作。
 - **内置安全护栏**：
   - 域名白名单（`allowed_domains`）
   - 单实例锁与启动冷却（防止重复弹窗风暴）
