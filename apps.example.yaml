@@ -1,0 +1,37 @@
+version: 1
+
+global:
+  # Leave empty to auto-detect Microsoft Edge or Google Chrome on Windows
+  default_browser_bin: ""
+  sandbox_root: "%LOCALAPPDATA%\\EarthDive\\profiles"
+  driver_backend: "cdp"
+  http_host: "127.0.0.1"
+  http_port: 8795
+
+apps:
+  gemini:
+    type: "chromium_app"
+    profile_dir: "%LOCALAPPDATA%\\EarthDive\\profiles\\gemini"
+    cdp_port: 9222
+    entry_url: "https://gemini.google.com/app"
+    allowed_domains:
+      - "gemini.google.com"
+      - "accounts.google.com"
+    window:
+      monitor: 1
+      # [x, y, width, height] — adjust to match your display
+      rect: [1120, 0, 800, 1040]
+      always_on_top: false
+    bookmarks:
+      # Replace placeholders with your own saved conversation URLs for instant switching
+      default: "https://gemini.google.com/app"
+      design_review: "https://gemini.google.com/app"
+    interaction:
+      default_auto_submit: false
+      # Optional: "any" (default) or "en" (instruct MCP clients to write prompts in English)
+      language_policy: "any"
+      input_hint: "rich-textarea [contenteditable='true'], [contenteditable='true'][role='textbox'], textarea"
+      file_input_hint: "input[type='file'][multiple]:not([webkitdirectory]):not([capture]), input[type='file']:not([webkitdirectory]):not([capture])"
+      submit_hint: "button[aria-label*='Send'], button[aria-label*='发送'], button.send-button"
+      reply_hint: "section[data-test-id='model-response'], model-response, message-content, [data-message-author-role='model']"
+      generating_hint: "button[aria-label*='Stop'], button[aria-label*='停止'], [data-test-id='stop-button'], .stop-button"

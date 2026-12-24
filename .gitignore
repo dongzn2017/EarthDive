@@ -1,0 +1,21 @@
+# Local configuration (copy from apps.example.yaml)
+apps.yaml
+
+# Browser sandbox profiles & local state
+profiles/
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+dist/
+build/
+.pytest_cache/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
