@@ -19,6 +19,7 @@ class BrowserDriver(Protocol):
     def click_sidebar_match(self, app: AppSpec, query: str) -> dict | None: ...
     def fill_and_send(self, app: AppSpec, text: str, auto_submit: bool, image_paths: list[str] | None = None) -> dict: ...
     def read_latest_reply(self, app: AppSpec) -> dict: ...
+    def stop_generation(self, app: AppSpec) -> dict: ...
 
 
 def cdp_is_alive(cdp_port: int, timeout: float = 0.8) -> bool:
@@ -211,6 +212,25 @@ class PlaywrightCdpDriver:
                 }"""
             )
             return {"is_generating": is_gen, "reply_text": txt, "count": cnt, "url": page.url}
+
+        return self._with_page(app, _do)
+
+    def stop_generation(self, app: AppSpec) -> dict:
+        def _do(page: Page) -> dict:
+            if not app.is_url_allowed(page.url):
+                raise ValueError(f"Current URL outside allowed_domains: {page.url}")
+            gen_loc = page.locator(app.interaction.generating_hint)
+            cnt = gen_loc.count()
+            for i in range(cnt):
+                btn = gen_loc.nth(i)
+                try:
+                    if btn.is_visible():
+                        btn.click(timeout=3000)
+                        page.wait_for_timeout(400)
+                        return {"stopped": True, "url": page.url}
+                except Exception:
+                    continue
+            return {"stopped": False, "url": page.url, "note": "No visible stop button"}
 
         return self._with_page(app, _do)
 

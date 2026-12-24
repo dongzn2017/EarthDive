@@ -53,6 +53,22 @@ def build_mcp(actions: EarthDiveActions) -> FastMCP:
         return actions.read_latest_reply(app)
 
     @mcp.tool()
+    def stop_generation(app: str) -> dict:
+        """Click the Stop/Pause button on the sandbox web page if it is stuck generating."""
+        return actions.stop_generation(app)
+
+    @mcp.tool()
+    def wait_for_reply(
+        app: str,
+        stall_timeout_s: float = 60.0,
+        max_nudges: int = 2,
+        nudge_text: str = "Still there? Please continue.",
+        poll_interval_s: float = 3.0,
+    ) -> dict:
+        """Wait for the latest reply; if stuck thinking with no text change for stall_timeout_s (default 60s), click Stop and send nudge_text automatically."""
+        return actions.wait_for_reply(app, stall_timeout_s, max_nudges, nudge_text, poll_interval_s)
+
+    @mcp.tool()
     def dock_window(app: str, state: Literal["show", "minimize", "reset_pos"]) -> dict:
         """Show, minimize, or reset position of the sandbox window."""
         return actions.dock_window(app, state)
@@ -81,12 +97,20 @@ class DockBody(BaseModel):
     state: Literal["show", "minimize", "reset_pos"]
 
 
+class WaitReplyBody(BaseModel):
+    app: str
+    stall_timeout_s: float = 60.0
+    max_nudges: int = 2
+    nudge_text: str = "Still there? Please continue."
+    poll_interval_s: float = 3.0
+
+
 def build_http(actions: EarthDiveActions) -> FastAPI:
     app = FastAPI(title="EarthDive Local Proxy")
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": "0.1.0", "backend": actions.cfg.global_.driver_backend}
+        return {"status": "ok", "version": "0.1.1", "backend": actions.cfg.global_.driver_backend}
 
     @app.get("/api/apps")
     def api_apps():
@@ -128,6 +152,22 @@ def build_http(actions: EarthDiveActions) -> FastAPI:
     @app.post("/api/actions/read_latest_reply")
     def http_read(body: FocusBody):
         return _run(lambda: actions.read_latest_reply(body.app))
+
+    @app.post("/api/actions/stop_generation")
+    def http_stop(body: FocusBody):
+        return _run(lambda: actions.stop_generation(body.app))
+
+    @app.post("/api/actions/wait_for_reply")
+    def http_wait(body: WaitReplyBody):
+        return _run(
+            lambda: actions.wait_for_reply(
+                body.app,
+                body.stall_timeout_s,
+                body.max_nudges,
+                body.nudge_text,
+                body.poll_interval_s,
+            )
+        )
 
     @app.post("/api/actions/dock_window")
     def http_dock(body: DockBody):

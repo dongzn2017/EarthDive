@@ -210,6 +210,82 @@ class EarthDiveActions:
         res = self.driver.read_latest_reply(spec)
         return {"ok": True, "app": app, **res}
 
+    def stop_generation(self, app: str) -> dict:
+        """Click the Stop/Pause button on the sandbox web page if currently generating."""
+        spec = self.cfg.require_app(app)
+        self._ensure_running(app)
+        res = self.driver.stop_generation(spec)
+        return {"ok": True, "app": app, **res}
+
+    def wait_for_reply(
+        self,
+        app: str,
+        stall_timeout_s: float = 60.0,
+        max_nudges: int = 2,
+        nudge_text: str = "Still there? Please continue.",
+        poll_interval_s: float = 3.0,
+        max_wait_s: float = 360.0,
+    ) -> dict:
+        """Poll for a completed reply; if stuck generating with zero change for stall_timeout_s, stop and nudge."""
+        spec = self.cfg.require_app(app)
+        self._ensure_running(app)
+        start_ts = time.time()
+        last_change_ts = start_ts
+        last_text = ""
+        last_count = -1
+        nudges = 0
+        stop_results: list[dict] = []
+        poll_s = max(1.0, float(poll_interval_s))
+        stall_s = max(10.0, float(stall_timeout_s))
+        deadline = start_ts + max(stall_s, float(max_wait_s))
+
+        while time.time() < deadline:
+            cur = self.driver.read_latest_reply(spec)
+            txt = cur.get("reply_text") or ""
+            cnt = int(cur.get("count") or 0)
+            is_gen = bool(cur.get("is_generating"))
+
+            if txt != last_text or cnt != last_count:
+                last_text = txt
+                last_count = cnt
+                last_change_ts = time.time()
+
+            if not is_gen and (txt or cnt > 0):
+                return {
+                    "ok": True,
+                    "app": app,
+                    "reply_text": txt,
+                    "count": cnt,
+                    "is_generating": False,
+                    "nudges": nudges,
+                    "elapsed_s": round(time.time() - start_ts, 1),
+                    "url": cur.get("url", ""),
+                }
+
+            stalled_for = time.time() - last_change_ts
+            if is_gen and stalled_for >= stall_s and nudges < int(max_nudges):
+                st_res = self.driver.stop_generation(spec)
+                stop_results.append(st_res)
+                time.sleep(1.2)
+                self.driver.fill_and_send(spec, nudge_text, True, None)
+                nudges += 1
+                last_change_ts = time.time()
+                continue
+
+            time.sleep(poll_s)
+
+        final = self.driver.read_latest_reply(spec)
+        return {
+            "ok": False,
+            "app": app,
+            "error": "wait_for_reply timed out",
+            "reply_text": final.get("reply_text", ""),
+            "is_generating": bool(final.get("is_generating")),
+            "nudges": nudges,
+            "stop_results": stop_results,
+            "elapsed_s": round(time.time() - start_ts, 1),
+        }
+
     def dock_window(self, app: str, state: Literal["show", "minimize", "reset_pos"]) -> dict:
         """Action 5: Show, minimize, or reset position of the sandbox window."""
         spec = self.cfg.require_app(app)
