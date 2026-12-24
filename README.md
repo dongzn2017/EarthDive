@@ -1,8 +1,16 @@
-# EarthDive
+<p align="center">
+  <img src="assets/logo.png" alt="EarthDive Logo" width="112" />
+</p>
 
-> Lightweight, standalone **MCP bridge** for sandboxed, zero-focus-steal collaboration with web-based AI assistants.
+<h1 align="center">EarthDive</h1>
 
-[中文文档](README.zh-CN.md) · [License: Apache-2.0](LICENSE) · [Security](SECURITY.md)
+<p align="center">
+  Lightweight, standalone <strong>MCP bridge</strong> for sandboxed, zero-focus-steal collaboration with web-based AI assistants.
+</p>
+
+<p align="center">
+  <a href="README.zh-CN.md">中文文档</a> · <a href="LICENSE">License: Apache-2.0</a> · <a href="SECURITY.md">Security</a>
+</p>
 
 EarthDive lets any local MCP client (**OpenCode**, **Claude Desktop**, **Cursor**, **Cline**, etc.) collaborate with a lightweight web app running inside an **isolated browser profile** via a local control port — **without stealing mouse/keyboard focus, without screenshots of your desktop, and without mixing cookies with your daily browser**.
 
@@ -10,6 +18,21 @@ EarthDive lets any local MCP client (**OpenCode**, **Claude Desktop**, **Cursor*
 
 - **It is**: A small (~650 LOC) Python **FastMCP** server (plus optional loopback HTTP proxy) exposing **5 bounded tools** for interactive, human-in-the-loop consultation (send text + local images, read latest text reply, dock/minimize window).
 - **It is not**: Model distillation, bulk scraping, or a bloated desktop IDE launcher. It stays intentionally minimal so you can plug it into any agent workflow in minutes.
+
+## Showcase
+
+Local models iterating on Blender / Three.js 3D scenes through EarthDive's visual feedback loop (left: initial output, right: after iterative review):
+
+### Mistral 5 Nano — Before vs. After
+![Mistral 5 Nano Before vs After](assets/mistral_compare.gif)
+
+### Qwen4 35B — Before vs. After
+![Qwen4 35B Before vs After](assets/qwen_compare.gif)
+
+### Qwen4 35B — Blender Dip-Glaze Ceramic Mug (30,822 Triangles Wireframe)
+<p align="center">
+  <img src="assets/qwen4_35b_mug_wireframe.gif" alt="Qwen4 35B Blender Ceramic Mug Wireframe" width="460" />
+</p>
 
 ## Features
 

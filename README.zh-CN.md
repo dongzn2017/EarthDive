@@ -1,8 +1,16 @@
-# EarthDive
+<p align="center">
+  <img src="assets/logo.png" alt="EarthDive Logo" width="112" />
+</p>
 
-> 轻量级、独立的 **纯 MCP 桥接工具**，让本地 Agent 在沙盒网页窗口中与云端 AI 顾问零抢焦点协作。
+<h1 align="center">EarthDive</h1>
 
-[English README](README.md) · [Apache-2.0 协议](LICENSE) · [安全与使用说明](SECURITY.md)
+<p align="center">
+  轻量级、独立的 <strong>纯 MCP 桥接工具</strong>，让本地 Agent 在沙盒网页窗口中与云端 AI 顾问零抢焦点协作。
+</p>
+
+<p align="center">
+  <a href="README.md">English README</a> · <a href="LICENSE">Apache-2.0 协议</a> · <a href="SECURITY.md">安全与使用说明</a>
+</p>
 
 EarthDive 通过**本地控制端口启动轻量隔离网页窗口**，让任意 MCP 客户端（**OpenCode**、**Claude Desktop**、**Cursor**、**Cline** 等）都能在不抢占鼠标键盘焦点、不截全屏、不污染日常浏览器 Cookie 的前提下，与网页版 AI 顾问收发文字、直传本地图片并读取纯文本回复。
 
@@ -10,6 +18,21 @@ EarthDive 通过**本地控制端口启动轻量隔离网页窗口**，让任意
 
 - **它是**：约 650 行代码的超轻量 **FastMCP** 服务（附带可选本地 HTTP 代理），仅暴露 **5 个边界清晰的工具**，用于推理时的人机协同顾问回路。
 - **它不是**：模型蒸馏工具、批量爬虫，也不捆绑语音、分屏启动器或显卡监控面板——保持极简，方便直接插进任何 Agent 工作流。
+
+## 实测效果展示
+
+通过 EarthDive 把本地 Agent 的 Blender / Three.js 渲染图传给网页端顾问多轮把关前后的对比（左为初版 `BEFORE`，右为迭代提升后 `AFTER`）：
+
+### Mistral 5 Nano — 前后对比
+![Mistral 5 Nano Before vs After](assets/mistral_compare.gif)
+
+### Qwen4 35B — 前后对比
+![Qwen4 35B Before vs After](assets/qwen_compare.gif)
+
+### Qwen4 35B — Blender 陶瓷马克杯（30,822 三角面线框）
+<p align="center">
+  <img src="assets/qwen4_35b_mug_wireframe.gif" alt="Qwen4 35B Blender Ceramic Mug Wireframe" width="460" />
+</p>
 
 ## 核心特性
 
