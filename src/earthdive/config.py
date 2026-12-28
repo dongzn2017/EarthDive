@@ -35,6 +35,11 @@ class InteractionSpec(BaseModel):
     submit_hint: str = "button[aria-label*='Send'], button[aria-label*='发送'], button.send-button"
     reply_hint: str = "section[data-test-id='model-response'], model-response, message-content, [data-message-author-role='model']"
     generating_hint: str = "button[aria-label*='Stop'], button[aria-label*='停止'], [data-test-id='stop-button']"
+    auto_enable_think: bool = False
+    think_toggle_hint: str = ""
+    fallback_on_stall: bool = False
+    model_picker_hint: str = ""
+    model_option_hint: str = ""
 
 
 class AppSpec(BaseModel):

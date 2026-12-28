@@ -35,3 +35,32 @@ apps:
       submit_hint: "button[aria-label*='Send'], button[aria-label*='发送'], button.send-button"
       reply_hint: "section[data-test-id='model-response'], model-response, message-content, [data-message-author-role='model']"
       generating_hint: "button[aria-label*='Stop'], button[aria-label*='停止'], [data-test-id='stop-button'], .stop-button"
+      fallback_on_stall: true
+      model_picker_hint: "button[data-test-id*='bard-mode-menu'], button[aria-label*='mode picker'], button[aria-label*='model'], button[aria-label*='模型'], [data-test-id='model-switcher-button'], button[aria-haspopup='menu']"
+      model_option_hint: "[role='menuitemradio'], [role='menuitem'], [role='option'], .mat-mdc-menu-content button, .mat-mdc-menu-panel button, [data-test-id*='mode-option']"
+
+  chatgpt:
+    type: "chromium_app"
+    profile_dir: "%LOCALAPPDATA%\\EarthDive\\profiles\\chatgpt"
+    cdp_port: 9223
+    entry_url: "https://chatgpt.com"
+    allowed_domains:
+      - "chatgpt.com"
+      - "chat.openai.com"
+      - "auth.openai.com"
+      - "auth0.openai.com"
+    window:
+      monitor: 1
+      rect: [1120, 0, 800, 1040]
+      always_on_top: false
+    bookmarks:
+      default: "https://chatgpt.com"
+    interaction:
+      default_auto_submit: false
+      input_hint: "#prompt-textarea, div[contenteditable='true'][id='prompt-textarea'], textarea[name='prompt-textarea'], [contenteditable='true'][role='textbox'], div[contenteditable='true']"
+      file_input_hint: "input[type='file'][multiple]:not([webkitdirectory]):not([capture]), input[type='file']:not([webkitdirectory]):not([capture])"
+      submit_hint: "button[data-testid='send-button'], button[aria-label*='Send prompt'], button[aria-label*='发送'], button[aria-label*='Send']"
+      reply_hint: "[data-response-body]"
+      generating_hint: "button[data-testid='stop-button'], button[aria-label*='Stop streaming'], button[aria-label*='Stop generating'], button[aria-label*='停止'], button[aria-label*='Stop']"
+      auto_enable_think: true
+      think_toggle_hint: ""

@@ -108,7 +108,7 @@ class EarthDiveActions:
         pid, hwnd = self._ensure_running(app)
         dock_hwnd(hwnd, "reset_pos", spec.window.rect, spec.window.always_on_top, focus=True)
         self.state.lock(app, pid=pid, hwnd=hwnd)
-        return {
+        out: dict = {
             "ok": True,
             "app": app,
             "pid": pid,
@@ -116,6 +116,12 @@ class EarthDiveActions:
             "status": "focused",
             "rect": list(spec.window.rect),
         }
+        if spec.interaction.auto_enable_think:
+            try:
+                out["think"] = self.driver.ensure_think_enabled(spec)
+            except Exception as exc:
+                out["think"] = {"found": False, "enabled": False, "error": str(exc)}
+        return out
 
     def switch_chat(self, app: str, alias_or_query: str) -> dict:
         """Action 2: Stay in current chat by default; avoid opening blank /app chats unless asked."""
@@ -136,7 +142,13 @@ class EarthDiveActions:
         if key.lower() in ("new", "new_chat", "新对话", "新建对话"):
             final_url = self.driver.navigate(spec, spec.entry_url)
             self.state.lock(app, pid=pid, hwnd=hwnd, chat="new")
-            return {"ok": True, "app": app, "target": "new", "method": "new_chat", "url": final_url}
+            out: dict = {"ok": True, "app": app, "target": "new", "method": "new_chat", "url": final_url}
+            if spec.interaction.auto_enable_think:
+                try:
+                    out["think"] = self.driver.ensure_think_enabled(spec)
+                except Exception as exc:
+                    out["think"] = {"found": False, "enabled": False, "error": str(exc)}
+            return out
 
         if key in spec.bookmarks:
             url = spec.bookmarks[key]
@@ -223,14 +235,28 @@ class EarthDiveActions:
         res = self.driver.stop_generation(spec)
         return {"ok": True, "app": app, **res}
 
+    def switch_model(self, app: str, target_index: int | None = None) -> dict:
+        """Open the model picker dropdown and select a model (3 options -> middle/idx 1; 4 options -> 2nd/idx 1)."""
+        spec = self.cfg.require_app(app)
+        self._ensure_running(app)
+        res = self.driver.switch_model(spec, target_index=target_index)
+        return {"app": app, **res}
+
+    def ensure_think(self, app: str) -> dict:
+        """Ensure the Thinking/思考 toggle button is enabled on the sandbox web page."""
+        spec = self.cfg.require_app(app)
+        self._ensure_running(app)
+        res = self.driver.ensure_think_enabled(spec)
+        return {"ok": True, "app": app, **res}
+
     def wait_for_reply(
         self,
         app: str,
-        stall_timeout_s: float = 60.0,
+        stall_timeout_s: float = 120.0,
         max_nudges: int = 2,
         nudge_text: str = "Still there? Please continue.",
         poll_interval_s: float = 3.0,
-        max_wait_s: float = 180.0,
+        max_wait_s: float = 360.0,
     ) -> dict:
         """Poll for a completed new reply; if stuck generating with zero change for stall_timeout_s, stop and nudge."""
         spec = self.cfg.require_app(app)

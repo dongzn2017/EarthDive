@@ -58,15 +58,25 @@ def build_mcp(actions: EarthDiveActions) -> FastMCP:
         return actions.stop_generation(app)
 
     @mcp.tool()
+    def switch_model(app: str, target_index: int | None = None) -> dict:
+        """Switch model via the top dropdown picker (default: if 3 options pick middle/idx 1; if 4 options pick 2nd/idx 1)."""
+        return actions.switch_model(app, target_index)
+
+    @mcp.tool()
+    def ensure_think(app: str) -> dict:
+        """Ensure the Thinking/思考 toggle button is enabled on the sandbox web page (e.g. ChatGPT)."""
+        return actions.ensure_think(app)
+
+    @mcp.tool()
     def wait_for_reply(
         app: str,
-        stall_timeout_s: float = 60.0,
+        stall_timeout_s: float = 120.0,
         max_nudges: int = 2,
         nudge_text: str = "Still there? Please continue.",
         poll_interval_s: float = 3.0,
-        max_wait_s: float = 180.0,
+        max_wait_s: float = 360.0,
     ) -> dict:
-        """Wait for a new reply in a single CDP session; if stuck thinking with zero change for stall_timeout_s (default 60s), click Stop and send nudge_text automatically."""
+        """Wait for a new reply in a single CDP session; if stuck thinking with zero change for stall_timeout_s (default 120s), stop (and switch model if enabled) then send nudge_text automatically."""
         return actions.wait_for_reply(app, stall_timeout_s, max_nudges, nudge_text, poll_interval_s, max_wait_s)
 
     @mcp.tool()
@@ -111,7 +121,7 @@ def build_http(actions: EarthDiveActions) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "version": "0.1.2", "backend": actions.cfg.global_.driver_backend}
+        return {"status": "ok", "version": "0.1.3", "backend": actions.cfg.global_.driver_backend}
 
     @app.get("/api/apps")
     def api_apps():
